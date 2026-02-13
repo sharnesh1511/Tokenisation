@@ -1,0 +1,137 @@
+🔷 REPLIT WEB APP PROMPT (Desktop/Web Only)
+
+Build a production-ready web application called QatarEstate Token — a real estate tokenisation platform for Qatar. Focus exclusively on web/desktop experience. No mobile app.
+
+Tech Stack
+
+Frontend: Next.js + TypeScript + Tailwind CSS + Framer Motion
+
+Backend: Next.js API routes or Node.js + Express
+
+Database: PostgreSQL (Prisma ORM)
+
+Blockchain Layer: Mock EVM smart contracts (Solidity) for token logic
+
+Authentication: Role-based (Investor, Developer, Admin, Regulator)
+
+UI Style: Premium, minimal, Qatar-centric (dark + gold accents)
+
+Architecture: Modular, scalable, production-ready folder structure
+
+🔹 Core Web Modules
+
+1️⃣ Fractional Ownership
+
+Tokenize properties into fractions
+
+Investor dashboard shows ownership %
+
+Admin can view cap table
+
+2️⃣ Secondary Liquidity
+
+Internal marketplace for token resale
+
+Admin approval for transfers
+
+Transaction history
+
+3️⃣ Rental Yield Distribution
+
+Admin uploads rental income
+
+Automatic distribution to investors
+
+Investor dashboard shows ROI & history
+
+4️⃣ Developer Financing
+
+Developers tokenize project phases
+
+Track funding progress
+
+Milestone-based capital release
+
+5️⃣ Cross-Border Access
+
+KYC/AML verification
+
+Approved international investors can participate
+
+Compliance dashboard for Admin
+
+6️⃣ Tokenised Portfolio Builder
+
+Bundle multiple assets into one portfolio token
+
+Risk & sector classification (Hospitality, Commercial)
+
+Portfolio analytics chart
+
+7️⃣ Asset-Backed Lending
+
+Token holders can collateralize holdings
+
+LTV calculation & simulated interest model
+
+Liquidation threshold alerts
+
+8️⃣ Automated Compliance
+
+On-chain ownership registry
+
+Immutable audit logs
+
+Transfer restrictions based on investor status
+
+9️⃣ Streamlined Settlement / Escrow
+
+Escrow contract simulation for property transactions
+
+Conditional release on milestones
+
+Automated transaction documentation
+
+🔹 Website Requirements
+
+Desktop-first, fully responsive
+
+Dark theme + gold accents, institutional look
+
+Qatar skyline hero section
+
+Interactive animated diagrams
+
+Charts for rental yield, token price, portfolio analytics
+
+Clean, premium dashboard layout for Investors, Developers, Admins, Regulators
+
+Better UX, clarity, and structure than realt.co
+
+🔹 User Roles & Permissions
+
+Investor: View properties, buy tokens, track yield, trade tokens, apply for lending
+Developer: Launch projects, tokenize phases, track funding, release milestones
+Admin: Approve listings, KYC/AML, monitor compliance, upload rental income, audit logs
+Regulator: View immutable ownership and audit dashboards
+
+🔹 Technical Structure
+/app
+/components
+/pages
+/modules
+/contracts
+/lib
+/api
+/types
+/utils
+/public
+
+
+Clean API architecture
+
+Seed database with Lusail, Pearl, and West Bay properties
+
+Mock smart contracts for tokenisation logic
+
+Detailed README explaining architecture, run instructions, and technical tokenisation mechanisms
