@@ -12,10 +12,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useRole } from "@/lib/role-context";
+import { useWallet } from "@/hooks/useWallet";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Property, Holding, Loan } from "@shared/schema";
 import { useState } from "react";
+import { isBlockchainAvailable, borrowFromPool, repayLoanOnChain } from "@/lib/contract";
 import {
   Lock,
   Unlock,
@@ -23,10 +25,13 @@ import {
   AlertTriangle,
   TrendingUp,
   Shield,
+  Zap,
+  Database,
 } from "lucide-react";
 
 export default function Lending() {
   const { role, userId } = useRole();
+  const wallet = useWallet();
   const { toast } = useToast();
   const [selectedProperty, setSelectedProperty] = useState("");
   const [collateralTokens, setCollateralTokens] = useState(1);
@@ -42,21 +47,43 @@ export default function Lending() {
   const collateralValue = selectedProp ? collateralTokens * Number(selectedProp.tokenPrice) : 0;
   const maxLoan = (collateralValue * 100) / 150;
 
+  const useOnChain = wallet.isConnected && wallet.signer && isBlockchainAvailable() && selectedProp?.tokenAddress;
+
   const propertiesWithHoldings = properties?.filter((p) =>
     holdings?.some((h) => h.propertyId === p.id && h.tokenCount > 0)
   ) || [];
 
   const createLoan = useMutation({
     mutationFn: async () => {
+      let txHash: string | undefined;
+
+      if (useOnChain && wallet.signer && selectedProp?.tokenAddress) {
+        try {
+          txHash = await borrowFromPool(
+            selectedProp.tokenAddress,
+            collateralTokens,
+            String(selectedProp.tokenPrice),
+            wallet.signer
+          );
+        } catch (err: any) {
+          throw new Error(`Blockchain transaction failed: ${err.message}`);
+        }
+      }
+
       await apiRequest("POST", "/api/loans", {
         userId,
         propertyId: selectedProperty,
         collateralTokens,
         loanAmount: loanAmount || maxLoan.toFixed(2),
+        txHash,
+        walletAddress: wallet.address || undefined,
       });
     },
     onSuccess: () => {
-      toast({ title: "Loan Created", description: "Your loan has been approved and disbursed" });
+      toast({
+        title: "Loan Created",
+        description: `Your loan has been approved and disbursed${useOnChain ? " (on-chain)" : ""}`,
+      });
       queryClient.invalidateQueries({ queryKey: ["/api/loans", userId] });
       setCollateralTokens(1);
       setLoanAmount("");
@@ -69,6 +96,20 @@ export default function Lending() {
 
   const repayLoan = useMutation({
     mutationFn: async (loanId: string) => {
+      const loan = loans?.find((l) => l.id === loanId);
+      if (!loan) throw new Error("Loan not found");
+
+      if (wallet.isConnected && wallet.signer && isBlockchainAvailable()) {
+        try {
+          const elapsed = (Date.now() - new Date(loan.createdAt!).getTime()) / (365.25 * 24 * 60 * 60 * 1000);
+          const interest = Number(loan.loanAmount) * (Number(loan.interestRate) / 100) * elapsed;
+          const totalRepay = Number(loan.loanAmount) + interest;
+          await repayLoanOnChain(0, totalRepay.toFixed(6), wallet.signer);
+        } catch (err: any) {
+          throw new Error(`Blockchain repayment failed: ${err.message}`);
+        }
+      }
+
       await apiRequest("POST", `/api/loans/${loanId}/repay`, { userId });
     },
     onSuccess: () => {
@@ -131,9 +172,20 @@ export default function Lending() {
 
       {(role === "investor" || role === "developer") && (
         <Card className="p-5">
-          <div className="flex items-center gap-2 mb-4">
-            <Lock className="w-4 h-4 text-chart-1" />
-            <h3 className="font-semibold text-sm">New Loan</h3>
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <div className="flex items-center gap-2">
+              <Lock className="w-4 h-4 text-chart-1" />
+              <h3 className="font-semibold text-sm">New Loan</h3>
+            </div>
+            {wallet.isConnected && isBlockchainAvailable() ? (
+              <Badge variant="outline" className="text-xs text-green-500 border-green-500/30">
+                <Zap className="w-3 h-3 mr-1" /> On-Chain Ready
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="text-xs text-muted-foreground">
+                <Database className="w-3 h-3 mr-1" /> Database Mode
+              </Badge>
+            )}
           </div>
 
           {propertiesWithHoldings.length === 0 ? (
@@ -182,7 +234,9 @@ export default function Lending() {
                   disabled={!selectedProperty || collateralTokens < 1 || createLoan.isPending}
                   data-testid="button-create-loan"
                 >
-                  {createLoan.isPending ? "Processing..." : "Borrow"}
+                  {createLoan.isPending
+                    ? (useOnChain ? "Confirming on-chain..." : "Processing...")
+                    : "Borrow"}
                 </Button>
               </div>
               {selectedProperty && collateralValue > 0 && (

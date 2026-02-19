@@ -5,17 +5,21 @@ import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { useRole } from "@/lib/role-context";
+import { useWallet } from "@/hooks/useWallet";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Property } from "@shared/schema";
 import { useState } from "react";
+import { isBlockchainAvailable, transferTokens } from "@/lib/contract";
 import {
   MapPin,
   TrendingUp,
   Coins,
   Building2,
   Shield,
+  Zap,
+  Database,
 } from "lucide-react";
 
 interface Props {
@@ -25,21 +29,44 @@ interface Props {
 
 export default function PropertyDetailModal({ property, onClose }: Props) {
   const { role, userId } = useRole();
+  const wallet = useWallet();
   const { toast } = useToast();
   const [tokenCount, setTokenCount] = useState(1);
   const fundedPct = property.totalTokens > 0 ? Math.round((property.soldTokens / property.totalTokens) * 100) : 0;
   const availableTokens = property.totalTokens - property.soldTokens;
 
+  const useOnChain = wallet.isConnected && wallet.signer && isBlockchainAvailable() && property.tokenAddress;
+
   const buyMutation = useMutation({
     mutationFn: async () => {
+      let txHash: string | undefined;
+
+      if (useOnChain && wallet.signer && property.tokenAddress) {
+        try {
+          txHash = await transferTokens(
+            property.tokenAddress,
+            wallet.address!,
+            tokenCount.toString(),
+            wallet.signer
+          );
+        } catch (err: any) {
+          throw new Error(`Blockchain transaction failed: ${err.message}`);
+        }
+      }
+
       await apiRequest("POST", "/api/holdings/buy", {
         userId,
         propertyId: property.id,
         tokenCount,
+        txHash,
+        walletAddress: wallet.address || undefined,
       });
     },
     onSuccess: () => {
-      toast({ title: "Tokens Purchased", description: `Successfully purchased ${tokenCount} tokens of ${property.name}` });
+      toast({
+        title: "Tokens Purchased",
+        description: `Successfully purchased ${tokenCount} tokens of ${property.name}${useOnChain ? " (on-chain)" : ""}`,
+      });
       queryClient.invalidateQueries({ queryKey: ["/api/holdings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
       queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
@@ -76,6 +103,11 @@ export default function PropertyDetailModal({ property, onClose }: Props) {
           <Badge variant="secondary" className="text-xs">
             <Shield className="w-3 h-3 mr-1" /> {property.status}
           </Badge>
+          {property.tokenAddress && (
+            <Badge variant="outline" className="text-xs font-mono">
+              <Zap className="w-3 h-3 mr-1" /> {property.tokenAddress.slice(0, 6)}...{property.tokenAddress.slice(-4)}
+            </Badge>
+          )}
         </div>
 
         <p className="text-sm text-muted-foreground mb-4">{property.description}</p>
@@ -117,7 +149,18 @@ export default function PropertyDetailModal({ property, onClose }: Props) {
           <>
             <Separator className="my-4" />
             <div className="space-y-3">
-              <h4 className="text-sm font-semibold">Purchase Tokens</h4>
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold">Purchase Tokens</h4>
+                {useOnChain ? (
+                  <Badge variant="outline" className="text-xs text-green-500 border-green-500/30">
+                    <Zap className="w-3 h-3 mr-1" /> On-Chain
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="text-xs text-muted-foreground">
+                    <Database className="w-3 h-3 mr-1" /> Database
+                  </Badge>
+                )}
+              </div>
               <div className="flex items-center gap-3">
                 <Input
                   type="number"
@@ -138,7 +181,9 @@ export default function PropertyDetailModal({ property, onClose }: Props) {
                 className="w-full"
                 data-testid="button-buy-tokens"
               >
-                {buyMutation.isPending ? "Processing..." : `Buy ${tokenCount} Token${tokenCount > 1 ? "s" : ""}`}
+                {buyMutation.isPending
+                  ? (useOnChain ? "Confirming on-chain..." : "Processing...")
+                  : `Buy ${tokenCount} Token${tokenCount > 1 ? "s" : ""}`}
               </Button>
             </div>
           </>

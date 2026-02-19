@@ -4,7 +4,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -13,18 +12,23 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useRole } from "@/lib/role-context";
+import { useWallet } from "@/hooks/useWallet";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Property, MarketOrder } from "@shared/schema";
 import { useState } from "react";
+import { isBlockchainAvailable, createSellOrder, buyMarketOrder } from "@/lib/contract";
 import {
   ArrowLeftRight,
   TrendingUp,
   TrendingDown,
+  Zap,
+  Database,
 } from "lucide-react";
 
 export default function Marketplace() {
   const { role, userId } = useRole();
+  const wallet = useWallet();
   const { toast } = useToast();
   const [selectedProperty, setSelectedProperty] = useState("");
   const [orderType, setOrderType] = useState<"buy" | "sell">("buy");
@@ -34,18 +38,41 @@ export default function Marketplace() {
   const { data: properties } = useQuery<Property[]>({ queryKey: ["/api/properties"] });
   const { data: orders, isLoading } = useQuery<MarketOrder[]>({ queryKey: ["/api/market-orders"] });
 
+  const selectedProp = properties?.find((p) => p.id === selectedProperty);
+  const useOnChain = wallet.isConnected && wallet.signer && isBlockchainAvailable() && selectedProp?.tokenAddress;
+
   const createOrder = useMutation({
     mutationFn: async () => {
+      let txHash: string | undefined;
+
+      if (useOnChain && wallet.signer && selectedProp?.tokenAddress && orderType === "sell") {
+        try {
+          txHash = await createSellOrder(
+            selectedProp.tokenAddress,
+            tokenCount,
+            pricePerToken,
+            wallet.signer
+          );
+        } catch (err: any) {
+          throw new Error(`Blockchain transaction failed: ${err.message}`);
+        }
+      }
+
       await apiRequest("POST", "/api/market-orders", {
         userId,
         propertyId: selectedProperty,
         orderType,
         tokenCount,
         pricePerToken,
+        txHash,
+        walletAddress: wallet.address || undefined,
       });
     },
     onSuccess: () => {
-      toast({ title: "Order Placed", description: `${orderType} order created successfully` });
+      toast({
+        title: "Order Placed",
+        description: `${orderType} order created successfully${useOnChain ? " (on-chain)" : ""}`,
+      });
       queryClient.invalidateQueries({ queryKey: ["/api/market-orders"] });
       setTokenCount(1);
       setPricePerToken("");
@@ -78,7 +105,18 @@ export default function Marketplace() {
 
       {(role === "investor" || role === "developer") && (
         <Card className="p-5">
-          <h3 className="font-semibold text-sm mb-4">Place Order</h3>
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h3 className="font-semibold text-sm">Place Order</h3>
+            {wallet.isConnected && isBlockchainAvailable() ? (
+              <Badge variant="outline" className="text-xs text-green-500 border-green-500/30">
+                <Zap className="w-3 h-3 mr-1" /> On-Chain Ready
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="text-xs text-muted-foreground">
+                <Database className="w-3 h-3 mr-1" /> Database Mode
+              </Badge>
+            )}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">Property</label>
@@ -131,7 +169,9 @@ export default function Marketplace() {
               disabled={!selectedProperty || !pricePerToken || createOrder.isPending}
               data-testid="button-place-order"
             >
-              {createOrder.isPending ? "Placing..." : "Place Order"}
+              {createOrder.isPending
+                ? (useOnChain ? "Confirming on-chain..." : "Placing...")
+                : "Place Order"}
             </Button>
           </div>
         </Card>
