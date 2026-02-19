@@ -1,0 +1,297 @@
+You are upgrading this project from a UI-only Web2 mock to a fully functional Web3 architecture.
+
+The current issue:
+
+“Use Case” buttons do nothing.
+
+Transactions page only reads from /api/transactions.
+
+No wallet connection exists.
+
+No smart contract calls are happening.
+
+No blockchain events are being synced to backend.
+
+Your task is to fully wire the frontend, smart contracts, and backend together.
+
+OBJECTIVE
+
+Implement a complete Web3 flow:
+
+User Click →
+Wallet Connect →
+Smart Contract Call →
+Blockchain Event →
+Backend Listener →
+Database Insert →
+Frontend Refetch →
+UI Updates
+
+STEP 1 — Add Wallet Integration (Frontend)
+
+Create:
+
+client/src/hooks/useWallet.ts
+
+Implement:
+
+MetaMask detection
+
+Connect wallet
+
+Store address in state
+
+Return provider and signer
+
+Use ethers v6:
+
+BrowserProvider
+
+getSigner()
+
+eth_requestAccounts
+
+Export:
+
+connect()
+
+address
+
+isConnected
+
+STEP 2 — Create Contract Utility
+
+Create:
+
+client/src/lib/contract.ts
+
+Requirements:
+
+Import ABI JSON from contracts artifacts
+
+Use deployed contract address from environment variable:
+VITE_PROPERTY_TOKEN_ADDRESS
+
+Export function:
+getContract(signerOrProvider)
+
+Use:
+
+new ethers.Contract(address, abi, signerOrProvider)
+
+STEP 3 — Wire Use Case Buttons to Real Blockchain Calls
+
+Find all “Use Case” buttons (buy, sell, yield, etc).
+
+Replace static buttons with handlers like:
+
+Connect wallet
+
+Get signer
+
+Instantiate contract
+
+Call smart contract function
+
+Await transaction
+
+Await tx.wait()
+
+Trigger React Query invalidate
+
+Example logic:
+
+Buy → contract.buyTokens(propertyId, amount)
+
+Sell → contract.sellTokens(...)
+
+Yield → contract.distributeYield(...)
+
+Ensure:
+
+Proper try/catch
+
+Console logging
+
+Loading state
+
+Error handling
+
+STEP 4 — Deploy Contracts and Update Addresses
+
+Ensure:
+
+Hardhat deploy script exists
+
+Contract is deployed to local or testnet
+
+Deployed address is stored in .env
+
+Frontend reads address from import.meta.env
+
+STEP 5 — Implement Backend Blockchain Event Listener
+
+Create or fix:
+
+server/blockchain/eventListener.ts
+
+Requirements:
+
+Use ethers JsonRpcProvider
+
+Connect to same network as frontend
+
+Instantiate contract with ABI
+
+Listen to events:
+
+Transfer
+
+TokensPurchased
+
+YieldDistributed
+
+SaleExecuted
+
+On event:
+
+Insert transaction record into DB
+
+Include:
+
+userId (wallet address)
+
+type
+
+amount
+
+propertyId
+
+txHash
+
+timestamp
+
+Ensure eventListener is imported and executed in server/index.ts.
+
+It must start when server starts.
+
+STEP 6 — Fix /api/transactions Endpoint
+
+Ensure:
+
+GET /api/transactions?userId=
+
+Returns:
+
+Transactions filtered by wallet address
+
+Sorted by newest first
+
+Must query real database, not mock data.
+
+STEP 7 — Sync Wallet Address with Backend User
+
+Replace fake useRole() userId.
+
+Instead:
+
+Use connected wallet address as userId
+
+Pass wallet address to /api/transactions
+
+Example React Query key:
+
+queryKey: ["/api/transactions", walletAddress]
+
+STEP 8 — Auto Refetch After Transaction
+
+After any successful contract call:
+
+Call:
+
+queryClient.invalidateQueries({ queryKey: ["/api/transactions"] })
+
+
+This forces UI to refresh and display new transaction.
+
+STEP 9 — Verify Full Flow
+
+After implementation:
+
+Start Hardhat node
+
+Deploy contracts
+
+Start backend
+
+Start frontend
+
+Connect wallet
+
+Execute a use case
+
+Confirm MetaMask opens
+
+Confirm transaction succeeds
+
+Confirm backend logs event
+
+Confirm DB row created
+
+Confirm Transactions page updates
+
+If any step fails, log errors clearly.
+
+STEP 10 — Remove All Mock Data
+
+Delete:
+
+Any hardcoded transactions
+
+Any fake property data
+
+Any stub blockchain calls
+
+System must be fully real.
+
+ARCHITECTURE RULES
+
+No fake Web3 logic
+
+No dummy transaction inserts
+
+No simulated blockchain behavior
+
+Wallet must sign transactions
+
+Backend must react to real blockchain events
+
+FINAL RESULT REQUIREMENTS
+
+The app must:
+
+Open MetaMask when a use case is clicked
+
+Execute real contract transaction
+
+Persist transaction via event listener
+
+Display transaction in UI automatically
+
+Use wallet address as identity
+
+If any of these are missing, the implementation is incomplete.
+
+Now implement all necessary file changes and show updated code for:
+
+useWallet.ts
+
+contract.ts
+
+One use case button example
+
+eventListener.ts
+
+Updated transactions API route
+
+Do not summarize. Provide actual implementation code.

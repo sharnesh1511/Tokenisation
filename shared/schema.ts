@@ -66,6 +66,8 @@ export const transactions = pgTable("transactions", {
   type: transactionTypeEnum("type").notNull(),
   amount: decimal("amount", { precision: 14, scale: 2 }).notNull(),
   description: text("description"),
+  txHash: text("tx_hash"),
+  walletAddress: text("wallet_address"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
