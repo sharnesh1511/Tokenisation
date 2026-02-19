@@ -37,10 +37,16 @@ A hybrid Web3 real estate tokenization platform for Qatar. Features fractional p
 - **LendingPool.sol** - Collateralized borrowing at 150% ratio, 120% liquidation threshold
 
 ## Blockchain Integration
-- Hybrid architecture: `isBlockchainConfigured()` check enables database-only mode
-- Event listener syncs on-chain Transfer/Whitelisted events to audit logs
+- Hybrid architecture: `isBlockchainAvailable()` on frontend checks VITE_ contract address env vars; `isBlockchainConfigured()` on backend checks server env vars
+- WalletProvider context (`client/src/lib/wallet-context.tsx`) shares wallet state globally; `useWallet()` hook wraps the context
+- Dual-write pattern: UI calls blockchain contract -> gets txHash -> records transaction in DB with txHash for audit trail
+- Event listener syncs Transfer, OrderCreated, OrderFilled, YieldClaimed, LoanCreated, LoanRepaid on-chain events to audit logs and transactions
+- All UI pages (PropertyDetailModal, Marketplace, Yield, Lending) execute real blockchain transactions when wallet is connected and contracts are deployed
+- Transactions table includes txHash and walletAddress columns; transactions page shows Etherscan links for on-chain txs
+- API supports walletAddress query param to merge userId and wallet-based transactions
 - Deployment: `npx hardhat run scripts/deploy.ts --network sepolia` (user-initiated)
 - Required env vars: SEPOLIA_RPC_URL, DEPLOYER_PRIVATE_KEY, PROPERTY_TOKEN_ADDRESS, MARKETPLACE_ADDRESS, YIELD_DISTRIBUTOR_ADDRESS, LENDING_POOL_ADDRESS
+- Frontend env vars: VITE_PROPERTY_TOKEN_ADDRESS, VITE_MARKETPLACE_ADDRESS, VITE_YIELD_DISTRIBUTOR_ADDRESS, VITE_LENDING_POOL_ADDRESS
 
 ## User Roles
 - **Investor**: View properties, buy tokens, track yield, trade tokens, borrow against holdings
