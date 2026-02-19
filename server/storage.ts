@@ -19,6 +19,7 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   getUsers(): Promise<User[]>;
   updateUserKyc(id: string, status: string): Promise<User | undefined>;
+  updateUserWallet(id: string, walletAddress: string): Promise<User | undefined>;
 
   getProperties(): Promise<Property[]>;
   getProperty(id: string): Promise<Property | undefined>;
@@ -70,6 +71,14 @@ export class DatabaseStorage implements IStorage {
   async updateUserKyc(id: string, status: string) {
     const [updated] = await db.update(users)
       .set({ kycStatus: status as any })
+      .where(eq(users.id, id))
+      .returning();
+    return updated;
+  }
+
+  async updateUserWallet(id: string, walletAddress: string) {
+    const [updated] = await db.update(users)
+      .set({ walletAddress })
       .where(eq(users.id, id))
       .returning();
     return updated;

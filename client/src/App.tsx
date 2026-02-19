@@ -18,6 +18,7 @@ import YieldManagement from "@/pages/yield-management";
 import AuditLogs from "@/pages/audit-logs";
 import UsersPage from "@/pages/users";
 import Milestones from "@/pages/milestones";
+import Lending from "@/pages/lending";
 import NotFound from "@/pages/not-found";
 
 function DashboardRouter() {
@@ -35,6 +36,7 @@ function DashboardRouter() {
         <Route path="/dashboard/audit" component={AuditLogs} />
         <Route path="/dashboard/users" component={UsersPage} />
         <Route path="/dashboard/milestones" component={Milestones} />
+        <Route path="/dashboard/lending" component={Lending} />
         <Route component={NotFound} />
       </Switch>
     </DashboardLayout>

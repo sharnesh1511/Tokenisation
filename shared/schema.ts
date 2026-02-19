@@ -9,6 +9,7 @@ export const propertyStatusEnum = pgEnum("property_status", ["active", "funded",
 export const orderTypeEnum = pgEnum("order_type", ["buy", "sell"]);
 export const orderStatusEnum = pgEnum("order_status", ["open", "filled", "cancelled"]);
 export const transactionTypeEnum = pgEnum("transaction_type", ["purchase", "sale", "yield_distribution", "milestone_release"]);
+export const loanStatusEnum = pgEnum("loan_status", ["active", "repaid", "liquidated"]);
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -19,6 +20,7 @@ export const users = pgTable("users", {
   email: text("email"),
   kycStatus: kycStatusEnum("kyc_status").default("pending"),
   country: text("country"),
+  walletAddress: text("wallet_address"),
 });
 
 export const properties = pgTable("properties", {
@@ -35,6 +37,7 @@ export const properties = pgTable("properties", {
   sector: text("sector").notNull(),
   status: propertyStatusEnum("status").default("active"),
   developerId: varchar("developer_id"),
+  tokenAddress: text("token_address"),
 });
 
 export const holdings = pgTable("holdings", {
@@ -85,6 +88,18 @@ export const milestones = pgTable("milestones", {
   orderIndex: integer("order_index").notNull().default(0),
 });
 
+export const loans = pgTable("loans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  propertyId: varchar("property_id").notNull(),
+  collateralTokens: integer("collateral_tokens").notNull(),
+  collateralValue: decimal("collateral_value", { precision: 14, scale: 2 }).notNull(),
+  loanAmount: decimal("loan_amount", { precision: 14, scale: 2 }).notNull(),
+  interestRate: decimal("interest_rate", { precision: 5, scale: 2 }).notNull().default("5.00"),
+  status: loanStatusEnum("status").default("active"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const auditLogs = pgTable("audit_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   action: text("action").notNull(),
@@ -113,6 +128,7 @@ export const insertTransactionSchema = createInsertSchema(transactions).omit({ i
 export const insertYieldDistributionSchema = createInsertSchema(yieldDistributions).omit({ id: true, distributedAt: true });
 export const insertMilestoneSchema = createInsertSchema(milestones).omit({ id: true });
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, createdAt: true });
+export const insertLoanSchema = createInsertSchema(loans).omit({ id: true, createdAt: true, collateralValue: true, interestRate: true, status: true });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -130,3 +146,5 @@ export type Milestone = typeof milestones.$inferSelect;
 export type InsertMilestone = z.infer<typeof insertMilestoneSchema>;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+export type Loan = typeof loans.$inferSelect;
+export type InsertLoan = z.infer<typeof insertLoanSchema>;

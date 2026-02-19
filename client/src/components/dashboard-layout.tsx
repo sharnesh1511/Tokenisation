@@ -24,6 +24,7 @@ import {
 import { useLocation, Link } from "wouter";
 import { useRole } from "@/lib/role-context";
 import { useTheme } from "@/lib/theme-provider";
+import { useWallet } from "@/hooks/useWallet";
 import {
   LayoutDashboard,
   Building2,
@@ -40,6 +41,9 @@ import {
   ClipboardList,
   BookOpen,
   Eye,
+  Lock,
+  LinkIcon,
+  Unlink,
 } from "lucide-react";
 
 const investorNav = [
@@ -47,6 +51,7 @@ const investorNav = [
   { title: "Properties", url: "/dashboard/properties", icon: Building2 },
   { title: "My Holdings", url: "/dashboard/holdings", icon: Wallet },
   { title: "Marketplace", url: "/dashboard/marketplace", icon: ArrowLeftRight },
+  { title: "Lending", url: "/dashboard/lending", icon: Lock },
   { title: "Portfolio", url: "/dashboard/portfolio", icon: BarChart3 },
   { title: "Transactions", url: "/dashboard/transactions", icon: BookOpen },
 ];
@@ -95,6 +100,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [location] = useLocation();
   const { role, setRole } = useRole();
   const { theme, toggleTheme } = useTheme();
+  const wallet = useWallet();
   const navItems = navByRole[role] || investorNav;
 
   const style = {
@@ -168,6 +174,28 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </div>
             </div>
             <div className="flex items-center gap-2">
+              {wallet.isConnected ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={wallet.disconnect}
+                  data-testid="button-wallet-connected"
+                >
+                  <Unlink className="w-3.5 h-3.5 mr-1.5" />
+                  <span className="font-mono text-xs">{wallet.address?.slice(0, 6)}...{wallet.address?.slice(-4)}</span>
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={wallet.connect}
+                  disabled={wallet.isConnecting}
+                  data-testid="button-connect-wallet"
+                >
+                  <LinkIcon className="w-3.5 h-3.5 mr-1.5" />
+                  {wallet.isConnecting ? "Connecting..." : "Connect Wallet"}
+                </Button>
+              )}
               <Button size="icon" variant="ghost" onClick={toggleTheme} data-testid="button-theme-toggle">
                 {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </Button>

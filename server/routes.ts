@@ -2,6 +2,13 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { z } from "zod";
+import * as propertyService from "./services/property.service";
+import * as marketplaceService from "./services/marketplace.service";
+import * as yieldService from "./services/yield.service";
+import * as lendingService from "./services/lending.service";
+import * as complianceService from "./services/compliance.service";
+import { isBlockchainConfigured } from "./blockchain/provider";
+import { startEventListeners } from "./blockchain/eventListener";
 
 const buySchema = z.object({
   userId: z.string().min(1),
@@ -27,10 +34,36 @@ const yieldDistSchema = z.object({
   totalAmount: z.string().min(1),
 });
 
+const loanSchema = z.object({
+  userId: z.string().min(1),
+  propertyId: z.string().min(1),
+  collateralTokens: z.number().int().positive(),
+  loanAmount: z.string().min(1),
+});
+
+const walletLinkSchema = z.object({
+  walletAddress: z.string().min(1),
+});
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+
+  startEventListeners();
+
+  app.get("/api/blockchain/status", (_req, res) => {
+    res.json({
+      configured: isBlockchainConfigured(),
+      network: process.env.SEPOLIA_RPC_URL ? "sepolia" : "none",
+      contracts: {
+        propertyToken: process.env.PROPERTY_TOKEN_ADDRESS || null,
+        marketplace: process.env.MARKETPLACE_ADDRESS || null,
+        yieldDistributor: process.env.YIELD_DISTRIBUTOR_ADDRESS || null,
+        lendingPool: process.env.LENDING_POOL_ADDRESS || null,
+      },
+    });
+  });
 
   app.get("/api/users", async (_req, res) => {
     const users = await storage.getUsers();
@@ -38,36 +71,42 @@ export async function registerRoutes(
   });
 
   app.patch("/api/users/:id/kyc", async (req, res) => {
-    const parsed = kycUpdateSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ message: "Invalid kycStatus" });
-    const user = await storage.updateUserKyc(req.params.id, parsed.data.kycStatus);
-    if (!user) return res.status(404).json({ message: "User not found" });
-    await storage.createAuditLog({
-      action: `KYC status updated to ${parsed.data.kycStatus}`,
-      userId: req.params.id,
-      details: `User ${user.username} KYC status changed to ${parsed.data.kycStatus}`,
-    });
-    res.json(user);
+    try {
+      const parsed = kycUpdateSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Invalid kycStatus" });
+      const result = await complianceService.verifyKyc(req.params.id, parsed.data.kycStatus as "approved" | "rejected");
+      res.json(result);
+    } catch (err: any) {
+      res.status(404).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/users/:id/wallet", async (req, res) => {
+    try {
+      const parsed = walletLinkSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "walletAddress required" });
+      const user = await storage.updateUserWallet(req.params.id, parsed.data.walletAddress);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      res.json(user);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
   });
 
   app.get("/api/properties", async (_req, res) => {
-    const props = await storage.getProperties();
+    const props = await propertyService.listProperties();
     res.json(props);
   });
 
   app.get("/api/properties/:id", async (req, res) => {
-    const prop = await storage.getProperty(req.params.id);
+    const prop = await propertyService.getProperty(req.params.id);
     if (!prop) return res.status(404).json({ message: "Property not found" });
     res.json(prop);
   });
 
   app.post("/api/properties", async (req, res) => {
     try {
-      const prop = await storage.createProperty(req.body);
-      await storage.createAuditLog({
-        action: "Property listed",
-        details: `Property "${prop.name}" listed with value $${prop.totalValue}`,
-      });
+      const prop = await propertyService.createProperty(req.body);
       res.status(201).json(prop);
     } catch (err: any) {
       res.status(400).json({ message: err.message });
@@ -85,54 +124,19 @@ export async function registerRoutes(
       if (!parsed.success) {
         return res.status(400).json({ message: "userId, propertyId, tokenCount required" });
       }
-      const { userId, propertyId, tokenCount } = parsed.data;
-
-      const prop = await storage.getProperty(propertyId);
-      if (!prop) return res.status(404).json({ message: "Property not found" });
-
-      const available = prop.totalTokens - prop.soldTokens;
-      if (tokenCount > available) {
-        return res.status(400).json({ message: "Not enough tokens available" });
-      }
-
-      const totalCost = tokenCount * Number(prop.tokenPrice);
-
-      const existing = await storage.getHoldingByUserAndProperty(userId, propertyId);
-      if (existing) {
-        await storage.updateHoldingTokens(existing.id, tokenCount);
-      } else {
-        await storage.createHolding({
-          userId,
-          propertyId,
-          tokenCount,
-          purchasePrice: prop.tokenPrice,
-        });
-      }
-
-      await storage.updatePropertySoldTokens(propertyId, tokenCount);
-
-      await storage.createTransaction({
-        userId,
-        propertyId,
-        type: "purchase",
-        amount: totalCost.toString(),
-        description: `Purchased ${tokenCount} tokens of ${prop.name}`,
-      });
-
-      await storage.createAuditLog({
-        action: "Token purchase",
-        userId,
-        details: `${tokenCount} tokens purchased for ${prop.name} at $${prop.tokenPrice}/token`,
-      });
-
-      res.json({ success: true });
+      const result = await propertyService.purchaseTokens(
+        parsed.data.userId,
+        parsed.data.propertyId,
+        parsed.data.tokenCount
+      );
+      res.json(result);
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(400).json({ message: err.message });
     }
   });
 
   app.get("/api/market-orders", async (_req, res) => {
-    const orders = await storage.getMarketOrders();
+    const orders = await marketplaceService.listOrders();
     res.json(orders);
   });
 
@@ -142,12 +146,7 @@ export async function registerRoutes(
       if (!parsed.success) {
         return res.status(400).json({ message: parsed.error.message });
       }
-      const order = await storage.createMarketOrder(parsed.data);
-      await storage.createAuditLog({
-        action: `Market order placed`,
-        userId: parsed.data.userId,
-        details: `${parsed.data.orderType} order: ${parsed.data.tokenCount} tokens at $${parsed.data.pricePerToken}`,
-      });
+      const order = await marketplaceService.createOrder(parsed.data);
       res.status(201).json(order);
     } catch (err: any) {
       res.status(400).json({ message: err.message });
@@ -160,7 +159,7 @@ export async function registerRoutes(
   });
 
   app.get("/api/yield-distributions", async (_req, res) => {
-    const dists = await storage.getYieldDistributions();
+    const dists = await yieldService.listDistributions();
     res.json(dists);
   });
 
@@ -170,36 +169,7 @@ export async function registerRoutes(
       if (!parsed.success) {
         return res.status(400).json({ message: "propertyId and totalAmount required" });
       }
-      const { propertyId, totalAmount } = parsed.data;
-
-      const prop = await storage.getProperty(propertyId);
-      if (!prop) return res.status(404).json({ message: "Property not found" });
-
-      const perTokenAmount = prop.soldTokens > 0 ? Number(totalAmount) / prop.soldTokens : 0;
-
-      const dist = await storage.createYieldDistribution({
-        propertyId,
-        totalAmount,
-        perTokenAmount: perTokenAmount.toFixed(4),
-      });
-
-      const propHoldings = await storage.getHoldingsByProperty(propertyId);
-      for (const h of propHoldings) {
-        const amount = h.tokenCount * perTokenAmount;
-        await storage.createTransaction({
-          userId: h.userId,
-          propertyId,
-          type: "yield_distribution",
-          amount: amount.toFixed(2),
-          description: `Rental yield from ${prop.name}`,
-        });
-      }
-
-      await storage.createAuditLog({
-        action: "Yield distribution",
-        details: `$${totalAmount} distributed for ${prop.name} ($${perTokenAmount.toFixed(4)}/token)`,
-      });
-
+      const dist = await yieldService.distributeYield(parsed.data.propertyId, parsed.data.totalAmount);
       res.status(201).json(dist);
     } catch (err: any) {
       res.status(500).json({ message: err.message });
@@ -214,6 +184,48 @@ export async function registerRoutes(
   app.get("/api/audit-logs", async (_req, res) => {
     const logs = await storage.getAuditLogs();
     res.json(logs);
+  });
+
+  app.get("/api/loans/:userId", async (req, res) => {
+    try {
+      const userLoans = await lendingService.getUserLoans(req.params.userId);
+      res.json(userLoans);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/loans", async (_req, res) => {
+    try {
+      const allLoans = await lendingService.getAllLoans();
+      res.json(allLoans);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/loans", async (req, res) => {
+    try {
+      const parsed = loanSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "userId, propertyId, collateralTokens, loanAmount required" });
+      }
+      const loan = await lendingService.createLoan(parsed.data);
+      res.status(201).json(loan);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/loans/:id/repay", async (req, res) => {
+    try {
+      const { userId } = req.body;
+      if (!userId) return res.status(400).json({ message: "userId required" });
+      const loan = await lendingService.repayLoan(req.params.id, userId);
+      res.json(loan);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
   });
 
   return httpServer;
