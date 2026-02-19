@@ -1,0 +1,284 @@
+Build a production-ready full-stack real estate tokenisation platform using a hybrid Web3 architecture.
+
+This is not a demo. Structure it like a scalable fintech product.
+
+The platform must implement the following use cases:
+
+Fractional Ownership
+
+Secondary Market
+
+Rental Yield Distribution
+
+Cross-Border Access with KYC
+
+Portfolio Builder
+
+Asset-Backed Lending
+
+Use the following architecture principles:
+
+Blockchain is the source of truth for token ownership.
+
+Backend handles KYC, compliance, indexing, orchestration.
+
+Database stores metadata, not token balances.
+
+Frontend connects via wallet (MetaMask).
+
+No private keys in frontend.
+
+Use event listeners to sync blockchain to DB.
+
+TECH STACK
+
+Frontend:
+
+React + Vite + TypeScript
+
+ethers v6
+
+Wallet connection (MetaMask)
+
+Clean modular hooks
+
+Backend:
+
+Node.js + Express + TypeScript
+
+Drizzle ORM + Postgres (or SQLite for dev)
+
+dotenv
+
+ethers v6
+
+REST API structure
+
+Blockchain:
+
+Solidity ^0.8.20
+
+OpenZeppelin contracts
+
+Hardhat for deployment
+
+Sepolia testnet configuration
+
+REQUIRED PROJECT STRUCTURE
+
+Create this exact structure:
+
+project-root/
+│
+├── client/
+│ └── src/
+│ ├── hooks/
+│ │ └── useWallet.ts
+│ ├── lib/
+│ │ └── contract.ts
+│ └── pages/
+│
+├── server/
+│ ├── index.ts
+│ ├── routes.ts
+│ ├── db.ts
+│ ├── services/
+│ │ ├── property.service.ts
+│ │ ├── marketplace.service.ts
+│ │ ├── yield.service.ts
+│ │ ├── lending.service.ts
+│ │ └── compliance.service.ts
+│ └── blockchain/
+│ ├── provider.ts
+│ ├── propertyToken.ts
+│ ├── marketplace.ts
+│ └── eventListener.ts
+│
+├── contracts/
+│ ├── PropertyToken.sol
+│ ├── Marketplace.sol
+│ ├── YieldDistributor.sol
+│ └── LendingPool.sol
+│
+├── scripts/
+│ └── deploy.ts
+│
+├── hardhat.config.ts
+├── .env.example
+└── package.json
+
+SMART CONTRACT REQUIREMENTS
+
+PropertyToken.sol
+
+ERC20 token
+
+Ownable
+
+Whitelist mapping
+
+Override _beforeTokenTransfer to enforce KYC
+
+Mint initial supply
+
+Emit events properly
+
+Marketplace.sol
+
+Create sell order
+
+Buy order
+
+Escrow tokens safely
+
+Prevent reentrancy
+
+YieldDistributor.sol
+
+Pull-based claim system
+
+No loops over all holders
+
+Track claimable balances
+
+LendingPool.sol
+
+Allow token holders to collateralize tokens
+
+Basic overcollateralization logic
+
+Prevent liquidation abuse
+
+Use OpenZeppelin contracts.
+Add ReentrancyGuard where necessary.
+
+BACKEND REQUIREMENTS
+
+provider.ts
+
+Load RPC URL from env
+
+Create backend wallet using PRIVATE_KEY
+
+Export provider and signer
+
+propertyToken.ts
+
+Wrapper to connect to deployed contract
+
+Functions: getBalance, whitelistUser, mint, transfer
+
+eventListener.ts
+
+Listen to Transfer events
+
+Sync events to database
+
+Log token movements
+
+compliance.service.ts
+
+Simulated KYC verification
+
+Mark users as approved
+
+Only allow whitelisted addresses to receive tokens
+
+marketplace.service.ts
+
+Create order
+
+Validate ownership before listing
+
+yield.service.ts
+
+Trigger distribution transaction
+
+lending.service.ts
+
+Validate collateral ratio
+
+Trigger smart contract calls
+
+Do not store token balances in DB. Only store metadata and logs.
+
+FRONTEND REQUIREMENTS
+
+useWallet.ts
+
+Connect wallet
+
+Get signer
+
+Return connected address
+
+contract.ts
+
+Load ABI
+
+Connect contract with signer
+
+Call balanceOf
+
+Call transfer
+
+Call claim yield
+
+Frontend must:
+
+Fetch token balance from blockchain
+
+Show portfolio summary
+
+Submit signed transactions
+
+Never store private keys
+
+DEPLOYMENT
+
+Include:
+
+hardhat.config.ts with Sepolia setup
+
+scripts/deploy.ts to deploy all contracts
+
+Console log deployed addresses
+
+Instructions in README on:
+
+How to deploy
+
+How to start backend
+
+How to start frontend
+
+SECURITY RULES
+
+No private keys hardcoded
+
+Use dotenv
+
+No unsafe Solidity patterns
+
+No looping through token holders
+
+Use ReentrancyGuard where needed
+
+Validate inputs
+
+OUTPUT EXPECTATION
+
+Generate:
+
+Full scaffolded project
+
+Working smart contracts
+
+Backend integration with ethers
+
+Clean separation of concerns
+
+Comments explaining architecture decisions
+
+Do not generate pseudo-code.
+Generate actual working code files.
