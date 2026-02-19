@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/lib/theme-provider";
 import { RoleProvider } from "@/lib/role-context";
+import { WalletProvider } from "@/lib/wallet-context";
 import LandingPage from "@/components/landing-page";
 import DashboardLayout from "@/components/dashboard-layout";
 import DashboardOverview from "@/pages/dashboard-overview";
@@ -58,12 +59,14 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <RoleProvider>
-          <TooltipProvider>
-            <Toaster />
-            <Router />
-          </TooltipProvider>
-        </RoleProvider>
+        <WalletProvider>
+          <RoleProvider>
+            <TooltipProvider>
+              <Toaster />
+              <Router />
+            </TooltipProvider>
+          </RoleProvider>
+        </WalletProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

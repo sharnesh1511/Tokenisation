@@ -14,6 +14,8 @@ const buySchema = z.object({
   userId: z.string().min(1),
   propertyId: z.string().min(1),
   tokenCount: z.number().int().positive(),
+  txHash: z.string().optional(),
+  walletAddress: z.string().optional(),
 });
 
 const marketOrderSchema = z.object({
@@ -23,6 +25,8 @@ const marketOrderSchema = z.object({
   tokenCount: z.number().int().positive(),
   pricePerToken: z.string().min(1),
   status: z.enum(["open", "filled", "cancelled"]).optional().default("open"),
+  txHash: z.string().optional(),
+  walletAddress: z.string().optional(),
 });
 
 const kycUpdateSchema = z.object({
@@ -39,6 +43,8 @@ const loanSchema = z.object({
   propertyId: z.string().min(1),
   collateralTokens: z.number().int().positive(),
   loanAmount: z.string().min(1),
+  txHash: z.string().optional(),
+  walletAddress: z.string().optional(),
 });
 
 const walletLinkSchema = z.object({
@@ -127,7 +133,9 @@ export async function registerRoutes(
       const result = await propertyService.purchaseTokens(
         parsed.data.userId,
         parsed.data.propertyId,
-        parsed.data.tokenCount
+        parsed.data.tokenCount,
+        parsed.data.txHash,
+        parsed.data.walletAddress
       );
       res.json(result);
     } catch (err: any) {
@@ -154,7 +162,22 @@ export async function registerRoutes(
   });
 
   app.get("/api/transactions/:userId", async (req, res) => {
+    const walletAddress = req.query.walletAddress as string | undefined;
     const txs = await storage.getTransactions(req.params.userId);
+    if (walletAddress) {
+      const walletTxs = await storage.getTransactionsByWallet(walletAddress);
+      const allIds = new Set(txs.map(t => t.id));
+      for (const wt of walletTxs) {
+        if (!allIds.has(wt.id)) {
+          txs.push(wt);
+        }
+      }
+      txs.sort((a, b) => {
+        const da = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const db = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return db - da;
+      });
+    }
     res.json(txs);
   });
 

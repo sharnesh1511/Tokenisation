@@ -12,6 +12,7 @@ import {
   type Milestone, type InsertMilestone,
   type AuditLog, type InsertAuditLog,
 } from "@shared/schema";
+import { or } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -36,6 +37,7 @@ export interface IStorage {
   createMarketOrder(o: InsertMarketOrder): Promise<MarketOrder>;
 
   getTransactions(userId: string): Promise<Transaction[]>;
+  getTransactionsByWallet(walletAddress: string): Promise<Transaction[]>;
   createTransaction(t: InsertTransaction): Promise<Transaction>;
 
   getYieldDistributions(): Promise<YieldDistribution[]>;
@@ -147,6 +149,12 @@ export class DatabaseStorage implements IStorage {
   async getTransactions(userId: string) {
     return db.select().from(transactions)
       .where(eq(transactions.userId, userId))
+      .orderBy(desc(transactions.createdAt));
+  }
+
+  async getTransactionsByWallet(walletAddress: string) {
+    return db.select().from(transactions)
+      .where(eq(transactions.walletAddress, walletAddress))
       .orderBy(desc(transactions.createdAt));
   }
 

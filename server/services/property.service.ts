@@ -28,7 +28,9 @@ export async function getTokenBalance(propertyTokenAddress: string, walletAddres
 export async function purchaseTokens(
   userId: string,
   propertyId: string,
-  tokenCount: number
+  tokenCount: number,
+  txHash?: string,
+  walletAddress?: string
 ): Promise<{ success: boolean }> {
   const prop = await storage.getProperty(propertyId);
   if (!prop) throw new Error("Property not found");
@@ -58,6 +60,8 @@ export async function purchaseTokens(
     type: "purchase",
     amount: totalCost.toString(),
     description: `Purchased ${tokenCount} tokens of ${prop.name}`,
+    txHash: txHash || null,
+    walletAddress: walletAddress || null,
   });
 
   await storage.createAuditLog({
