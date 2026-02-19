@@ -44,6 +44,7 @@ import {
   Lock,
   LinkIcon,
   Unlink,
+  Coins,
 } from "lucide-react";
 
 const investorNav = [
@@ -51,6 +52,7 @@ const investorNav = [
   { title: "Properties", url: "/dashboard/properties", icon: Building2 },
   { title: "My Holdings", url: "/dashboard/holdings", icon: Wallet },
   { title: "Marketplace", url: "/dashboard/marketplace", icon: ArrowLeftRight },
+  { title: "Yield", url: "/dashboard/yield", icon: Coins },
   { title: "Lending", url: "/dashboard/lending", icon: Lock },
   { title: "Portfolio", url: "/dashboard/portfolio", icon: BarChart3 },
   { title: "Transactions", url: "/dashboard/transactions", icon: BookOpen },
